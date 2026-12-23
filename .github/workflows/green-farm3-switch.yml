@@ -8,6 +8,7 @@ on:
     paths:
       - ".bootstrap/gf3-switch-payload-*.part"
       - ".github/workflows/green-farm3-switch.yml"
+      - "support/gf3-switch-Makefile"
 
 permissions:
   contents: read
