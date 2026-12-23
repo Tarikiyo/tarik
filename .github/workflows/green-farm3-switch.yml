@@ -30,6 +30,7 @@ jobs:
           tar -xJf /tmp/gf3-switch.tar.xz -C /tmp/gf3-payload
           cp -a /tmp/gf3-payload/green-farm3-switch ./green-farm3-switch
           cp support/gf3-host-switch-stub.hpp ./green-farm3-switch/host_switch_stub.hpp
+          cp support/gf3-switch-Makefile ./green-farm3-switch/Makefile
           git clone --filter=blob:none https://github.com/vuongq303/green_farm3.git /tmp/green_farm3_source
           git -C /tmp/green_farm3_source checkout 0ba86c19dbcfb017b8b978a6b6f6caed2ced5e33
           mkdir -p ./green-farm3-switch/romfs/assets/800x480
