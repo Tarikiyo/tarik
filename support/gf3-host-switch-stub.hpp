@@ -12,3 +12,11 @@ inline void romfsExit() {}
 inline bool appletMainLoop() { return false; }
 inline void hidScanInput() {}
 inline uint64_t hidKeysDown(int) { return 0; }
+
+struct PadState {};
+#define HidNpadStyleSet_NpadStandard 1u
+#define HidNpadButton_Plus (1ull << 10)
+inline void padConfigureInput(unsigned, unsigned) {}
+inline void padInitializeDefault(PadState*) {}
+inline void padUpdate(PadState*) {}
+inline uint64_t padGetButtonsDown(const PadState*) { return 0; }
