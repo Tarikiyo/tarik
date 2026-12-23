@@ -139,7 +139,7 @@ jobs:
           test -s "$NRO"
           test -s green-farm3-switch/GreenFarm3Stage21.elf
           test -s green-farm3-switch/GreenFarm3Stage21.nacp
-          test "$(head -c 4 "$NRO")" = "NRO0"
+          test "$(od -An -N4 -t x1 "$NRO" | tr -d ' \\n')" = "4e524f30"
           file "$NRO"
           stat -c 'NRO bytes: %s' "$NRO"
           sha256sum "$NRO"
