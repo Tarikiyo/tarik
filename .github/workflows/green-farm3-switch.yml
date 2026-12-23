@@ -1,0 +1,71 @@
+name: Green Farm 3 - Switch Native Diagnostic NRO
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - gf3-switch-stage18
+    paths:
+      - ".bootstrap/gf3-switch-payload-*.part"
+      - ".github/workflows/green-farm3-switch.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build-switch-nro:
+    name: Build Switch NRO with devkitPro
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout build branch
+        uses: actions/checkout@v4
+
+      - name: Assemble native diagnostic project
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat .bootstrap/gf3-switch-payload-*.part | base64 --decode > /tmp/gf3-switch.tar.xz
+          mkdir -p /tmp/gf3-payload
+          tar -xJf /tmp/gf3-switch.tar.xz -C /tmp/gf3-payload
+          cp -a /tmp/gf3-payload/green-farm3-switch ./green-farm3-switch
+          git clone --filter=blob:none https://github.com/vuongq303/green_farm3.git /tmp/green_farm3_source
+          git -C /tmp/green_farm3_source checkout 0ba86c19dbcfb017b8b978a6b6f6caed2ced5e33
+          mkdir -p ./green-farm3-switch/romfs/assets/800x480
+          cp -a /tmp/green_farm3_source/app/src/main/assets/800x480/. ./green-farm3-switch/romfs/assets/800x480/
+          test -s ./green-farm3-switch/romfs/assets/800x480/1
+          test -s ./green-farm3-switch/romfs/assets/800x480/EN
+
+      - name: Validate original packs and BSprite decoding on host
+        shell: bash
+        run: ./green-farm3-switch/host_validate.sh
+
+      - name: Build NRO in official devkitPro Switch container
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker pull devkitpro/devkita64:20260219
+          docker run --rm \
+            -v "${GITHUB_WORKSPACE}/green-farm3-switch:/project" \
+            -w /project \
+            devkitpro/devkita64:20260219 \
+            /bin/bash -lc 'make clean && make -j2'
+
+      - name: Verify NRO output
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s ./green-farm3-switch/GreenFarm3NativeDiagnostics.nro
+          file ./green-farm3-switch/GreenFarm3NativeDiagnostics.nro
+          sha256sum ./green-farm3-switch/GreenFarm3NativeDiagnostics.nro
+
+      - name: Upload NRO build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: GreenFarm3NativeDiagnostics-NRO
+          path: |
+            green-farm3-switch/GreenFarm3NativeDiagnostics.nro
+            green-farm3-switch/GreenFarm3NativeDiagnostics.elf
+            green-farm3-switch/GreenFarm3NativeDiagnostics.nacp
+          if-no-files-found: error
+          retention-days: 30
