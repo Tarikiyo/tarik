@@ -1,0 +1,119 @@
+name: Green Farm 3 - Final Stage 21 Touch Gameplay NRO
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - gf3-switch-final-stage21-gameplay
+    paths:
+      - ".bootstrap/gf3-switch-payload-*.part"
+      - ".bootstrap/gf3-stage19-main-*.part"
+      - ".bootstrap/gf3-stage20-patch.py.gz.b64"
+      - ".bootstrap/gf3-stage21-patch-*.part"
+      - ".github/workflows/green-farm3-switch-stage21.yml"
+      - "support/gf3-stage21-*"
+      - "support/GREEN_FARM_3_STAGE21.md"
+      - "support/gf3-pack-reader.hpp"
+
+permissions:
+  contents: read
+
+jobs:
+  build-final-stage:
+    name: Stage 21 host regression and Switch NRO build
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout final Stage 21 branch
+        uses: actions/checkout@v4
+
+      - name: Reconstruct base app and apply verified gameplay stages
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          # Rehydrate the Switch C++ project shell.
+          cat .bootstrap/gf3-switch-payload-*.part | base64 --decode > /tmp/gf3-switch.tar.xz
+          mkdir -p /tmp/gf3-payload
+          tar -xJf /tmp/gf3-switch.tar.xz -C /tmp/gf3-payload
+          cp -a /tmp/gf3-payload/green-farm3-switch ./green-farm3-switch
+
+          # Reconstruct Stage 19 source, then apply the tested Stage 20 corrections.
+          mkdir -p /mnt/data/gf3_stage21_workspace/source
+          cat .bootstrap/gf3-stage19-main-*.part | base64 --decode | xz --decompress > /mnt/data/gf3_stage21_workspace/source/main.cpp
+          base64 --decode .bootstrap/gf3-stage20-patch.py.gz.b64 | gzip --decompress > /tmp/gf3-stage20-patch.py
+          python3 /tmp/gf3-stage20-patch.py /mnt/data/gf3_stage21_workspace/source/main.cpp
+
+          # Apply the Stage 21 expansion. The patch is split only to keep GitHub file writes reliable.
+          cat .bootstrap/gf3-stage21-patch-*.part | base64 --decode | xz --decompress > /tmp/gf3-stage21-build.py
+          python3 -m py_compile /tmp/gf3-stage21-build.py
+          python3 /tmp/gf3-stage21-build.py
+          test -s /mnt/data/gf3_stage21_workspace/source/main.cpp
+          cp /mnt/data/gf3_stage21_workspace/source/main.cpp ./green-farm3-switch/source/main.cpp
+
+          # Use the current shared pack reader and deterministic build metadata.
+          cp support/gf3-pack-reader.hpp ./green-farm3-switch/source/gf3_pack_reader.hpp
+          cp support/gf3-stage21-host-stub.hpp ./green-farm3-switch/host_switch_stub.hpp
+          cp support/gf3-stage21-Makefile ./green-farm3-switch/Makefile
+          cp support/gf3-stage21-host-validate.sh ./green-farm3-switch/host_validate.sh
+          chmod +x ./green-farm3-switch/host_validate.sh
+
+          # Fetch the original game resource packs at a pinned revision.
+          git clone --filter=blob:none https://github.com/vuongq303/green_farm3.git /tmp/green_farm3_source
+          git -C /tmp/green_farm3_source checkout 0ba86c19dbcfb017b8b978a6b6f6caed2ced5e33
+          mkdir -p ./green-farm3-switch/romfs/assets/800x480
+          cp -a /tmp/green_farm3_source/app/src/main/assets/800x480/. ./green-farm3-switch/romfs/assets/800x480/
+          test -s ./green-farm3-switch/romfs/assets/800x480/9.1
+          test -s ./green-farm3-switch/romfs/assets/800x480/11.5
+
+          echo "Stage 21 source lines: $(wc -l < ./green-farm3-switch/source/main.cpp)"
+
+      - name: Strict host regression test with simulated touchscreen gameplay
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd green-farm3-switch
+          ./host_validate.sh
+          echo "Host gameplay result:"
+          cat /tmp/gf3_stage21_plant_test.txt
+          test -s /tmp/gf3farm_preview.rgba
+          test "$(stat -c%s /tmp/gf3farm_preview.rgba)" -eq 3686400
+          grep -q 'plantings=1' /tmp/gf3_stage21_plant_test.txt
+          grep -q 'animalMask=1' /tmp/gf3_stage21_plant_test.txt
+          grep -q 'animalFedMask=1' /tmp/gf3_stage21_plant_test.txt
+          grep -q 'screen=0' /tmp/gf3_stage21_plant_test.txt
+
+      - name: Build ARM64 NRO in official devkitPro container
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker pull devkitpro/devkita64:20260219
+          docker run --rm \
+            -v "${GITHUB_WORKSPACE}/green-farm3-switch:/project" \
+            -w /project \
+            devkitpro/devkita64:20260219 \
+            /bin/bash -lc 'make -j2'
+
+      - name: Verify NRO, ELF, NACP and checksum
+        shell: bash
+        run: |
+          set -euo pipefail
+          NRO=green-farm3-switch/GreenFarm3Stage21.nro
+          test -s "$NRO"
+          test -s green-farm3-switch/GreenFarm3Stage21.elf
+          test -s green-farm3-switch/GreenFarm3Stage21.nacp
+          test "$(head -c 4 "$NRO")" = "NRO0"
+          file "$NRO"
+          stat -c 'NRO bytes: %s' "$NRO"
+          sha256sum "$NRO"
+
+      - name: Upload final Stage 21 NRO and symbols
+        uses: actions/upload-artifact@v4
+        with:
+          name: GreenFarm3Stage21-NRO
+          path: |
+            green-farm3-switch/GreenFarm3Stage21.nro
+            green-farm3-switch/GreenFarm3Stage21.elf
+            green-farm3-switch/GreenFarm3Stage21.nacp
+          if-no-files-found: error
+          retention-days: 30
