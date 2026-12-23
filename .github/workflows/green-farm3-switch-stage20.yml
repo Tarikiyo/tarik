@@ -11,6 +11,7 @@ on:
       - ".bootstrap/gf3-stage20-patch.py.gz.b64"
       - ".github/workflows/green-farm3-switch-stage20.yml"
       - "support/gf3-stage20-*"
+      - "support/gf3-pack-reader.hpp"
 
 permissions:
   contents: read
@@ -34,6 +35,7 @@ jobs:
           cp -a /tmp/gf3-payload/green-farm3-switch ./green-farm3-switch
           cp support/gf3-stage20-host-stub.hpp ./green-farm3-switch/host_switch_stub.hpp
           cp support/gf3-stage20-Makefile ./green-farm3-switch/Makefile
+          cp support/gf3-pack-reader.hpp ./green-farm3-switch/source/gf3_pack_reader.hpp
           cat .bootstrap/gf3-stage19-main-*.part | base64 --decode | xz --decompress > ./green-farm3-switch/source/main.cpp
           base64 --decode .bootstrap/gf3-stage20-patch.py.gz.b64 | gzip -d > /tmp/gf3-stage20-patch.py
           python3 /tmp/gf3-stage20-patch.py ./green-farm3-switch/source/main.cpp
