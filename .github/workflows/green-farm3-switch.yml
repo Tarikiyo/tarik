@@ -1,15 +1,17 @@
-name: Green Farm 3 - Switch Native Diagnostic NRO
+name: Green Farm 3 - Switch Farm Prototype NRO
 
 on:
   workflow_dispatch:
   push:
     branches:
-      - gf3-switch-stage18
+      - gf3-switch-stage19-farm-prototype
     paths:
       - ".bootstrap/gf3-switch-payload-*.part"
+      - ".bootstrap/gf3-stage19-main-*.part"
       - ".github/workflows/green-farm3-switch.yml"
       - "support/gf3-switch-Makefile"
-      - "support/gf3-switch-main.cpp"
+      - "support/gf3-switch-farm-main.cpp"
+      - "support/gf3-pack-reader.hpp"
       - "support/gf3-host-switch-stub.hpp"
 
 permissions:
@@ -34,7 +36,8 @@ jobs:
           cp -a /tmp/gf3-payload/green-farm3-switch ./green-farm3-switch
           cp support/gf3-host-switch-stub.hpp ./green-farm3-switch/host_switch_stub.hpp
           cp support/gf3-switch-Makefile ./green-farm3-switch/Makefile
-          cp support/gf3-switch-main.cpp ./green-farm3-switch/source/main.cpp
+          cat .bootstrap/gf3-stage19-main-*.part | base64 --decode | xz --decompress > ./green-farm3-switch/source/main.cpp
+          cp support/gf3-pack-reader.hpp ./green-farm3-switch/source/gf3_pack_reader.hpp
           git clone --filter=blob:none https://github.com/vuongq303/green_farm3.git /tmp/green_farm3_source
           git -C /tmp/green_farm3_source checkout 0ba86c19dbcfb017b8b978a6b6f6caed2ced5e33
           mkdir -p ./green-farm3-switch/romfs/assets/800x480
@@ -61,17 +64,17 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test -s ./green-farm3-switch/GreenFarm3NativeDiagnostics.nro
+          test -s ./green-farm3-switch/GreenFarm3FarmPrototype.nro
           file ./green-farm3-switch/GreenFarm3NativeDiagnostics.nro
           sha256sum ./green-farm3-switch/GreenFarm3NativeDiagnostics.nro
 
       - name: Upload NRO build artifact
         uses: actions/upload-artifact@v4
         with:
-          name: GreenFarm3NativeDiagnostics-NRO
+          name: GreenFarm3FarmPrototype-NRO
           path: |
             green-farm3-switch/GreenFarm3NativeDiagnostics.nro
-            green-farm3-switch/GreenFarm3NativeDiagnostics.elf
-            green-farm3-switch/GreenFarm3NativeDiagnostics.nacp
+            green-farm3-switch/GreenFarm3FarmPrototype.elf
+            green-farm3-switch/GreenFarm3FarmPrototype.nacp
           if-no-files-found: error
           retention-days: 30
