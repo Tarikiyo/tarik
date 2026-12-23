@@ -39,17 +39,18 @@ jobs:
           cp -a /tmp/gf3-payload/green-farm3-switch ./green-farm3-switch
 
           # Reconstruct Stage 19 source, then apply the tested Stage 20 corrections.
-          mkdir -p /mnt/data/gf3_stage21_workspace/source
-          cat .bootstrap/gf3-stage19-main-*.part | base64 --decode | xz --decompress > /mnt/data/gf3_stage21_workspace/source/main.cpp
+          mkdir -p "$GITHUB_WORKSPACE/stage21_workspace/source"
+          cat .bootstrap/gf3-stage19-main-*.part | base64 --decode | xz --decompress > "$GITHUB_WORKSPACE/stage21_workspace/source/main.cpp"
           base64 --decode .bootstrap/gf3-stage20-patch.py.gz.b64 | gzip --decompress > /tmp/gf3-stage20-patch.py
-          python3 /tmp/gf3-stage20-patch.py /mnt/data/gf3_stage21_workspace/source/main.cpp
+          python3 /tmp/gf3-stage20-patch.py "$GITHUB_WORKSPACE/stage21_workspace/source/main.cpp"
 
           # Apply the Stage 21 expansion. The patch is split only to keep GitHub file writes reliable.
           cat .bootstrap/gf3-stage21-patch-*.part | base64 --decode | xz --decompress > /tmp/gf3-stage21-build.py
+          sed -i "s|/mnt/data/gf3_stage21_workspace/source/main.cpp|${GITHUB_WORKSPACE}/stage21_workspace/source/main.cpp|" /tmp/gf3-stage21-build.py
           python3 -m py_compile /tmp/gf3-stage21-build.py
           python3 /tmp/gf3-stage21-build.py
-          test -s /mnt/data/gf3_stage21_workspace/source/main.cpp
-          cp /mnt/data/gf3_stage21_workspace/source/main.cpp ./green-farm3-switch/source/main.cpp
+          test -s "$GITHUB_WORKSPACE/stage21_workspace/source/main.cpp"
+          cp "$GITHUB_WORKSPACE/stage21_workspace/source/main.cpp" ./green-farm3-switch/source/main.cpp
 
           # Use the current shared pack reader and deterministic build metadata.
           cp support/gf3-pack-reader.hpp ./green-farm3-switch/source/gf3_pack_reader.hpp
