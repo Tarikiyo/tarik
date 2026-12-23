@@ -50,7 +50,7 @@ jobs:
             -v "${GITHUB_WORKSPACE}/green-farm3-switch:/project" \
             -w /project \
             devkitpro/devkita64:20260219 \
-            /bin/bash -lc 'make clean && make -j2'
+            /bin/bash -lc 'make -j2'
 
       - name: Verify NRO output
         shell: bash
