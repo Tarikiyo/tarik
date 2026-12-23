@@ -49,6 +49,42 @@ jobs:
           sed -i "s|/mnt/data/gf3_stage21_workspace/source/main.cpp|${GITHUB_WORKSPACE}/stage21_workspace/source/main.cpp|" /tmp/gf3-stage21-build.py
           python3 -m py_compile /tmp/gf3-stage21-build.py
           python3 /tmp/gf3-stage21-build.py
+
+          # Align the crop picker and bottom navigation hit boxes; the previous layout overlapped them.
+          python3 - "$GITHUB_WORKSPACE/stage21_workspace/source/main.cpp" <<'PY'
+          from pathlib import Path
+          import sys
+          path = Path(sys.argv[1])
+          source = path.read_text()
+          replacements = [
+              ("constexpr int kPickerY = 590;", "constexpr int kPickerY = 558;"),
+              ("constexpr int kPickerHeight = 130;", "constexpr int kPickerHeight = 110;"),
+              ("if (y < kPickerY || y >= kPickerY + 110) return -1;", "if (y < kPickerY || y >= 664) return -1;"),
+          ]
+          for before, after in replacements:
+              count = source.count(before)
+              if count != 1:
+                  raise SystemExit(f"expected one hit for {before!r}, found {count}")
+              source = source.replace(before, after, 1)
+          marker = """    saveGame(game);
+              music.stop();"""
+          summary = """    saveGame(game);
+          #ifdef GF3_HOST_TEST
+              { FILE* f = std::fopen("/tmp/gf3_stage21_plant_test.txt", "w"); if (f) {
+                  std::fprintf(f, "plantings=%u coins=%u cash=%u animalMask=%u animalFedMask=%u screen=%u\\n",
+                               game.plantings, game.coins, game.cash, game.animalMask, game.animalFedMask,
+                               static_cast<unsigned>(game.screen));
+                  std::fclose(f);
+              } }
+          #endif
+              music.stop();"""
+          count = source.count(marker)
+          if count != 1:
+              raise SystemExit(f"expected final-save insertion point once, found {count}")
+          source = source.replace(marker, summary, 1)
+          path.write_text(source)
+          PY
+
           test -s "$GITHUB_WORKSPACE/stage21_workspace/source/main.cpp"
           cp "$GITHUB_WORKSPACE/stage21_workspace/source/main.cpp" ./green-farm3-switch/source/main.cpp
 
