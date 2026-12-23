@@ -63,8 +63,8 @@ inline size_t hidGetTouchScreenStates(HidTouchScreenState* out, size_t) {
     if (step == 10) return send(HidTouchAttribute_End, 520, 190);
     if (step == 11) return send(HidTouchAttribute_Start, 360, 355); // buy bison
     if (step == 12) return send(HidTouchAttribute_End, 360, 355);
-    if (step == 13) return send(HidTouchAttribute_Start, 1110, 120); // close market
-    if (step == 14) return send(HidTouchAttribute_End, 1110, 120);
+    if (step == 13) return send(HidTouchAttribute_Start, 1110, 80); // close market
+    if (step == 14) return send(HidTouchAttribute_End, 1110, 80);
     if (step == 15) return send(HidTouchAttribute_Start, 1160, 485); // feed bison
     if (step == 16) return send(HidTouchAttribute_End, 1160, 485);
     return 0;
