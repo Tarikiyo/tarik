@@ -65,15 +65,15 @@ jobs:
         run: |
           set -euo pipefail
           test -s ./green-farm3-switch/GreenFarm3FarmPrototype.nro
-          file ./green-farm3-switch/GreenFarm3NativeDiagnostics.nro
-          sha256sum ./green-farm3-switch/GreenFarm3NativeDiagnostics.nro
+          file ./green-farm3-switch/GreenFarm3FarmPrototype.nro
+          sha256sum ./green-farm3-switch/GreenFarm3FarmPrototype.nro
 
       - name: Upload NRO build artifact
         uses: actions/upload-artifact@v4
         with:
           name: GreenFarm3FarmPrototype-NRO
           path: |
-            green-farm3-switch/GreenFarm3NativeDiagnostics.nro
+            green-farm3-switch/GreenFarm3FarmPrototype.nro
             green-farm3-switch/GreenFarm3FarmPrototype.elf
             green-farm3-switch/GreenFarm3FarmPrototype.nacp
           if-no-files-found: error
