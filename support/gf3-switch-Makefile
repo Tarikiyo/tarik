@@ -1,0 +1,31 @@
+#---------------------------------------------------------------------------------
+.SUFFIXES:
+#---------------------------------------------------------------------------------
+
+ifeq ($(strip $(DEVKITPRO)),)
+$(error "DEVKITPRO is not set. Use the official devkitPro Switch environment.")
+endif
+
+TOPDIR ?= $(CURDIR)
+include $(DEVKITPRO)/libnx/switch_rules
+
+#---------------------------------------------------------------------------------
+TARGET := GreenFarm3NativeDiagnostics
+BUILD := build
+SOURCES := source
+DATA :=
+INCLUDES := source
+ROMFS := romfs
+
+APP_TITLE := Green Farm 3 Native Port Diagnostics
+APP_AUTHOR := Tarikiyo
+APP_VERSION := 0.1.0
+
+ARCH := -march=armv8-a+crc+crypto -mtune=cortex-a57 -mtp=soft -fPIE
+CFLAGS := -g -Wall -Wextra -Werror -O2 -ffunction-sections -fdata-sections $(ARCH)
+CFLAGS += -D__SWITCH__ $(INCLUDE)
+CXXFLAGS := $(CFLAGS) -std=gnu++17 -fno-rtti
+ASFLAGS := -g $(ARCH)
+LDFLAGS := -specs=$(DEVKITPRO)/libnx/switch.specs -g $(ARCH) -Wl,--gc-sections
+LIBS := -lnx
+LIBDIRS := $(PORTLIBS) $(LIBNX)
