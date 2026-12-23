@@ -1,0 +1,84 @@
+name: Green Farm 3 - Stage 20 Touchscreen NRO
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - gf3-switch-stage20-touch-fix
+    paths:
+      - ".bootstrap/gf3-switch-payload-*.part"
+      - ".bootstrap/gf3-stage19-main-*.part"
+      - ".bootstrap/gf3-stage20-patch.py.gz.b64"
+      - ".github/workflows/green-farm3-switch-stage20.yml"
+      - "support/gf3-stage20-*"
+
+permissions:
+  contents: read
+
+jobs:
+  build-switch-nro:
+    name: Build and test touchscreen NRO
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - name: Checkout Stage 20 branch
+        uses: actions/checkout@v4
+
+      - name: Assemble project, assets and Stage 20 source patch
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat .bootstrap/gf3-switch-payload-*.part | base64 --decode > /tmp/gf3-switch.tar.xz
+          mkdir -p /tmp/gf3-payload
+          tar -xJf /tmp/gf3-switch.tar.xz -C /tmp/gf3-payload
+          cp -a /tmp/gf3-payload/green-farm3-switch ./green-farm3-switch
+          cp support/gf3-stage20-host-stub.hpp ./green-farm3-switch/host_switch_stub.hpp
+          cp support/gf3-stage20-Makefile ./green-farm3-switch/Makefile
+          cat .bootstrap/gf3-stage19-main-*.part | base64 --decode | xz --decompress > ./green-farm3-switch/source/main.cpp
+          base64 --decode .bootstrap/gf3-stage20-patch.py.gz.b64 | gzip -d > /tmp/gf3-stage20-patch.py
+          python3 /tmp/gf3-stage20-patch.py ./green-farm3-switch/source/main.cpp
+          git clone --filter=blob:none https://github.com/vuongq303/green_farm3.git /tmp/green_farm3_source
+          git -C /tmp/green_farm3_source checkout 0ba86c19dbcfb017b8b978a6b6f6caed2ced5e33
+          mkdir -p ./green-farm3-switch/romfs/assets/800x480
+          cp -a /tmp/green_farm3_source/app/src/main/assets/800x480/. ./green-farm3-switch/romfs/assets/800x480/
+          test -s ./green-farm3-switch/romfs/assets/800x480/9.1
+          test -s ./green-farm3-switch/romfs/assets/800x480/11.5
+
+      - name: Host asset and touchscreen regression test
+        shell: bash
+        run: |
+          set -euo pipefail
+          ./green-farm3-switch/host_validate.sh
+          test -s /tmp/gf3farm_preview.rgba
+          test "$(stat -c%s /tmp/gf3farm_preview.rgba)" -eq 3686400
+
+      - name: Build ARM64 NRO with official devkitPro container
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker pull devkitpro/devkita64:20260219
+          docker run --rm \
+            -v "${GITHUB_WORKSPACE}/green-farm3-switch:/project" \
+            -w /project \
+            devkitpro/devkita64:20260219 \
+            /bin/bash -lc 'make -j2'
+
+      - name: Verify NRO output and digest
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s ./green-farm3-switch/GreenFarm3Stage20Touch.nro
+          test -s ./green-farm3-switch/GreenFarm3Stage20Touch.elf
+          file ./green-farm3-switch/GreenFarm3Stage20Touch.nro
+          sha256sum ./green-farm3-switch/GreenFarm3Stage20Touch.nro
+
+      - name: Upload Stage 20 NRO and build symbols
+        uses: actions/upload-artifact@v4
+        with:
+          name: GreenFarm3Stage20Touch-NRO
+          path: |
+            green-farm3-switch/GreenFarm3Stage20Touch.nro
+            green-farm3-switch/GreenFarm3Stage20Touch.elf
+            green-farm3-switch/GreenFarm3Stage20Touch.nacp
+          if-no-files-found: error
+          retention-days: 30
